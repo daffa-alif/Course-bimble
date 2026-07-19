@@ -1,0 +1,3 @@
+c² = a² + b² (c = sisi miring)
+a = √(c² - b²)
+b = √(c² - a²)

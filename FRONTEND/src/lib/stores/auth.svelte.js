@@ -37,6 +37,10 @@ export const auth = {
 		user = newUser;
 		persist();
 	},
+	updateUser(newUser) {
+		user = newUser;
+		persist();
+	},
 	logout() {
 		token = null;
 		user = null;

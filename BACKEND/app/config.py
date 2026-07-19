@@ -16,6 +16,11 @@ class Settings(BaseSettings):
 
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
 
+    redis_host: str = "127.0.0.1"
+    redis_port: int = 6379
+    redis_db: int = 0
+    quiz_session_ttl_seconds: int = 2700  # 45 minutes
+
     @property
     def database_url(self) -> str:
         return (

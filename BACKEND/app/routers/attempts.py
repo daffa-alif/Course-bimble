@@ -1,3 +1,6 @@
+from collections import defaultdict
+from datetime import timedelta
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
@@ -7,12 +10,16 @@ from app.models.course import Course
 from app.models.question import Question
 from app.models.quiz_answer import QuizAnswer
 from app.models.quiz_attempt import QuizAttempt
+from app.models.subject import Subject
 from app.models.user import User
 from app.schemas.attempt import (
     AnswerResultOut,
     AttemptResultOut,
+    AttemptStatsOut,
     AttemptSubmitIn,
     AttemptSummaryOut,
+    SubjectProgressOut,
+    TrendPointOut,
 )
 
 router = APIRouter(prefix="/api/attempts", tags=["attempts"])
@@ -118,6 +125,95 @@ def list_my_attempts(
         )
         for a in attempts
     ]
+
+
+@router.get("/stats", response_model=AttemptStatsOut)
+def get_my_stats(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    attempts = (
+        db.query(QuizAttempt)
+        .filter(QuizAttempt.user_id == current_user.id)
+        .order_by(QuizAttempt.submitted_at.asc())
+        .all()
+    )
+
+    if not attempts:
+        return AttemptStatsOut(
+            total_attempts=0,
+            total_questions_answered=0,
+            total_correct=0,
+            average_score=0,
+            best_score=0,
+            courses_attempted=0,
+            current_streak_days=0,
+            by_subject=[],
+            trend=[],
+        )
+
+    total_attempts = len(attempts)
+    total_questions_answered = sum(a.total_questions for a in attempts)
+    total_correct = sum(a.correct_count for a in attempts)
+    average_score = round(sum(a.score for a in attempts) / total_attempts, 1)
+    best_score = max(a.score for a in attempts)
+    courses_attempted = len({a.course_id for a in attempts})
+
+    # Streak: consecutive calendar days (ending today or yesterday) with >=1 attempt.
+    attempt_days = sorted({a.submitted_at.date() for a in attempts}, reverse=True)
+    today = attempts[-1].submitted_at.date()
+    streak = 0
+    cursor = today
+    if attempt_days and attempt_days[0] in (today, today - timedelta(days=1)):
+        for day in attempt_days:
+            if day == cursor:
+                streak += 1
+                cursor -= timedelta(days=1)
+            elif day == cursor + timedelta(days=1):
+                continue
+            else:
+                break
+
+    by_subject_data: dict[int, dict] = defaultdict(lambda: {"scores": [], "subject": None})
+    for a in attempts:
+        subject = a.course.subject
+        entry = by_subject_data[subject.id]
+        entry["subject"] = subject
+        entry["scores"].append(a.score)
+
+    by_subject = [
+        SubjectProgressOut(
+            subject_id=subject_id,
+            subject_name=data["subject"].name,
+            level_name=data["subject"].level.name,
+            attempts=len(data["scores"]),
+            average_score=round(sum(data["scores"]) / len(data["scores"]), 1),
+            best_score=max(data["scores"]),
+        )
+        for subject_id, data in sorted(by_subject_data.items(), key=lambda kv: -len(kv[1]["scores"]))
+    ]
+
+    trend = [
+        TrendPointOut(
+            attempt_id=a.id,
+            course_title=a.course.title,
+            score=a.score,
+            submitted_at=a.submitted_at,
+        )
+        for a in attempts[-20:]
+    ]
+
+    return AttemptStatsOut(
+        total_attempts=total_attempts,
+        total_questions_answered=total_questions_answered,
+        total_correct=total_correct,
+        average_score=average_score,
+        best_score=best_score,
+        courses_attempted=courses_attempted,
+        current_streak_days=streak,
+        by_subject=by_subject,
+        trend=trend,
+    )
 
 
 @router.get("/{attempt_id}", response_model=AttemptResultOut)

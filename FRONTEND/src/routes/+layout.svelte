@@ -1,15 +1,16 @@
 <script>
+	import './layout.css';
 	import '../app.css';
 	import favicon from '$lib/assets/favicon.svg';
 	import NavBar from '$lib/components/NavBar.svelte';
 	import { auth } from '$lib/stores/auth.svelte.js';
-	import { onMount } from 'svelte';
 
 	let { children } = $props();
 
-	onMount(() => {
-		auth.init();
-	});
+	// Called at component-init time (not inside onMount) so it runs before
+	// any child page's onMount checks auth.isAuthenticated -- with ssr=false
+	// this always executes client-side, so localStorage is safe to read here.
+	auth.init();
 </script>
 
 <svelte:head>
@@ -18,5 +19,4 @@
 </svelte:head>
 
 <NavBar />
-
 {@render children()}

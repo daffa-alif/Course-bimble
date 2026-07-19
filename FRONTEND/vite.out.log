@@ -2,9 +2,56 @@
 > frontend@0.0.1 dev
 > vite dev
 
-7:39:34 AM [vite] (client) Forced re-optimization of dependencies
+2:30:14 PM [vite] (client) Re-optimizing dependencies because lockfile has changed
+2:30:14 PM [vite] (ssr) Re-optimizing dependencies because lockfile has changed
+2:30:15 PM [vite] (ssr) [optimizer] bundling dependencies...
 
-  VITE v8.1.5  ready in 3211 ms
+  VITE v8.1.5  ready in 7063 ms
 
   ➜  Local:   http://localhost:5173/
   ➜  Network: use --host to expose
+3:21:12 PM [vite] (client) hmr update /src/app.css, /src/routes/layout.css
+3:33:51 PM [vite] (client) hmr update /src/app.css, /src/routes/layout.css
+3:34:48 PM [vite] (client) hmr update /src/routes/math/+page.svelte, /src/routes/layout.css
+3:50:21 PM [vite] (client) hmr update /src/lib/components/NavBar.svelte?svelte&type=style&lang.css, /src/routes/layout.css
+5:04:38 PM [vite] (client) hmr update /src/routes/layout.css, /src/routes/math/belajar/+page.svelte, /src/routes/math/belajar/[grade]/+page.svelte, /src/routes/math/belajar/[grade]/[topicId]/+page.svelte, /src/routes/login/+page.svelte, /src/routes/+page.svelte, /src/routes/videos/+page.svelte, /src/routes/courses/[id]/+page.svelte, /src/lib/components/ReviewSection.svelte, /src/routes/quiz/[courseId]/+page.svelte, /src/routes/results/[attemptId]/+page.svelte, /src/routes/history/+page.svelte, /src/routes/math/+page.svelte
+5:04:55 PM [vite] (client) hmr update /src/routes/history/+page.svelte, /src/routes/history/+page.svelte?svelte&type=style&lang.css, /src/routes/layout.css
+5:05:04 PM [vite] (client) hmr update /src/routes/layout.css, /src/routes/math/belajar/+page.svelte, /src/routes/math/belajar/[grade]/+page.svelte, /src/routes/math/belajar/[grade]/[topicId]/+page.svelte, /src/routes/login/+page.svelte, /src/routes/+page.svelte, /src/routes/videos/+page.svelte, /src/routes/courses/[id]/+page.svelte, /src/lib/components/ReviewSection.svelte, /src/routes/quiz/[courseId]/+page.svelte, /src/routes/results/[attemptId]/+page.svelte, /src/routes/history/+page.svelte, /src/routes/math/+page.svelte
+5:05:21 PM [vite] (client) hmr update /src/routes/layout.css, /src/routes/math/belajar/+page.svelte, /src/routes/math/belajar/[grade]/+page.svelte, /src/routes/math/belajar/[grade]/[topicId]/+page.svelte, /src/routes/login/+page.svelte, /src/routes/+page.svelte, /src/routes/videos/+page.svelte, /src/routes/courses/[id]/+page.svelte, /src/lib/components/ReviewSection.svelte, /src/routes/quiz/[courseId]/+page.svelte, /src/routes/results/[attemptId]/+page.svelte, /src/routes/history/+page.svelte, /src/routes/math/+page.svelte
+5:05:56 PM [vite] (client) page reload .svelte-kit/generated/client/nodes/10.js
+5:05:56 PM [vite] (client) page reload .svelte-kit/generated/client/app.js
+5:05:56 PM [vite] (client) page reload .svelte-kit/generated/client/nodes/12.js
+5:05:56 PM [vite] (client) page reload .svelte-kit/generated/client/nodes/13.js
+5:06:14 PM [vite] (client) hmr update /src/routes/math/belajar/[grade]/[topicId]/+page.svelte, /src/routes/layout.css
+5:06:25 PM [vite] (client) hmr update /src/routes/math/belajar/[grade]/[topicId]/+page.svelte, /src/routes/layout.css
+5:06:39 PM [vite] (client) hmr update /src/lib/components/NavBar.svelte, /src/routes/layout.css
+5:08:39 PM [vite] (client) hmr update /src/routes/+layout.svelte, /src/routes/layout.css
+5:10:48 PM [vite] (client) hmr update /src/routes/layout.css, /src/routes/math/belajar/+page.svelte, /src/routes/math/belajar/[grade]/+page.svelte, /src/routes/math/belajar/[grade]/[topicId]/+page.svelte, /src/routes/login/+page.svelte, /src/routes/+page.svelte, /src/routes/videos/+page.svelte, /src/routes/courses/[id]/+page.svelte, /src/lib/components/ReviewSection.svelte, /src/routes/quiz/[courseId]/+page.svelte, /src/routes/results/[attemptId]/+page.svelte, /src/routes/history/+page.svelte, /src/routes/math/+page.svelte and 1 more
+6:56:37 PM [vite] (client) page reload src/app.html
+6:56:37 PM [vite] (ssr) page reload .svelte-kit/generated/server/internal.js
+6:56:50 PM [vite] (client) hmr update /src/app.css, /src/routes/layout.css
+6:57:14 PM [vite] (client) hmr update /src/routes/layout.css, /src/routes/math/belajar/+page.svelte, /src/routes/math/belajar/[grade]/+page.svelte, /src/routes/math/belajar/[grade]/[topicId]/+page.svelte, /src/routes/login/+page.svelte, /src/routes/+page.svelte, /src/routes/videos/+page.svelte, /src/routes/courses/[id]/+page.svelte, /src/lib/components/ReviewSection.svelte, /src/routes/quiz/[courseId]/+page.svelte, /src/routes/results/[attemptId]/+page.svelte, /src/routes/history/+page.svelte, /src/routes/math/+page.svelte and 1 more
+6:57:31 PM [vite] (client) hmr update /src/routes/+layout.svelte, /src/lib/components/NavBar.svelte, /src/routes/math/belajar/+page.svelte, /src/routes/math/belajar/[grade]/+page.svelte, /src/routes/math/belajar/[grade]/[topicId]/+page.svelte, /src/routes/login/+page.svelte, /src/routes/+page.svelte, /src/routes/videos/+page.svelte, /src/routes/courses/[id]/+page.svelte, /src/lib/components/ReviewSection.svelte, /src/routes/quiz/[courseId]/+page.svelte, /src/routes/results/[attemptId]/+page.svelte, /src/routes/history/+page.svelte and 3 more
+6:58:20 PM [vite] (client) page reload .svelte-kit/generated/client/nodes/11.js
+6:58:20 PM [vite] (client) page reload .svelte-kit/generated/client/app.js
+6:58:20 PM [vite] (client) page reload .svelte-kit/generated/client/nodes/12.js
+6:58:20 PM [vite] (client) page reload .svelte-kit/generated/client/nodes/13.js
+6:58:20 PM [vite] (client) page reload .svelte-kit/generated/client/nodes/14.js
+6:59:41 PM [vite] (client) page reload .svelte-kit/generated/client/nodes/3.js
+6:59:41 PM [vite] (client) page reload .svelte-kit/generated/client/app.js
+6:59:41 PM [vite] (client) page reload .svelte-kit/generated/client/nodes/4.js
+6:59:41 PM [vite] (client) page reload .svelte-kit/generated/client/nodes/5.js
+6:59:41 PM [vite] (client) page reload .svelte-kit/generated/client/nodes/7.js
+6:59:41 PM [vite] (client) page reload .svelte-kit/generated/client/nodes/8.js
+6:59:41 PM [vite] (client) page reload .svelte-kit/generated/client/nodes/9.js
+6:59:41 PM [vite] (client) page reload .svelte-kit/generated/client/nodes/10.js
+6:59:41 PM [vite] (client) page reload .svelte-kit/generated/client/nodes/12.js
+6:59:41 PM [vite] (client) page reload .svelte-kit/generated/client/nodes/13.js
+6:59:41 PM [vite] (client) page reload .svelte-kit/generated/client/nodes/14.js
+6:59:41 PM [vite] (client) page reload .svelte-kit/generated/client/nodes/11.js
+6:59:41 PM [vite] (client) page reload .svelte-kit/generated/client/nodes/6.js
+6:59:56 PM [vite] (client) hmr update /src/lib/components/NavBar.svelte, /src/routes/layout.css
+7:00:08 PM [vite] (client) hmr update /src/lib/components/NavBar.svelte?svelte&type=style&lang.css, /src/routes/layout.css
+7:01:02 PM [vite-plugin-svelte] src/lib/components/AiChatWalkthrough.svelte:34:4 Non-interactive element `<li>` cannot have interactive role 'button'
+https://svelte.dev/e/a11y_no_noninteractive_element_to_interactive_role
+7:01:47 PM [vite] (client) hmr update /src/routes/plus/+page.svelte, /src/routes/layout.css

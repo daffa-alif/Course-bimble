@@ -8,16 +8,34 @@ Run with:  python seed.py   (from the BACKEND/ directory)
 - Seeds education levels, subjects, courses, and sample multiple-choice
   questions covering SD/SMP/SMA-MA-SMK/UTBK Indonesian test prep.
 - Seeds a demo user: daffa@gmail.com / 1234567890
-- Safe to re-run: levels/subjects/courses are looked up by unique code
-  before inserting, and each course's questions are replaced fresh so
-  the seeded content always matches what's defined below.
+- Seeds an admin user: admin@gmail.com / adminajah
+- Seeds math learning content (grades 7-12) grounded in the official
+  Kemdikbud "Buku Siswa" curriculum found under Downloads/Math.
+- Seeds dummy CMS video entries (metadata only, no actual video files)
+  and dummy course reviews.
+- Safe to re-run: levels/subjects/courses/grades/topics are looked up by
+  unique code before inserting, and their child content (questions,
+  problems) is replaced fresh so the seeded content always matches what's
+  defined below.
 """
+
+import random
+from datetime import datetime, timedelta, timezone
 
 from app.database import Base, SessionLocal, engine, ensure_database_exists
 from app import models  # noqa: F401 -- registers all models on Base.metadata
+from app.models.book import Book
+from app.models.book_install import BookInstall
+from app.models.content_item import ContentItem
 from app.models.course import Course
 from app.models.education_level import EducationLevel
+from app.models.math_grade import MathGrade
+from app.models.math_problem import MathProblem
+from app.models.math_topic import MathTopic
 from app.models.question import Question
+from app.models.quiz_answer import QuizAnswer
+from app.models.quiz_attempt import QuizAttempt
+from app.models.review import Review
 from app.models.subject import Subject
 from app.models.user import User
 from app.security import hash_password
@@ -562,6 +580,504 @@ CURRICULUM = [
 ]
 
 DEMO_USER = {"email": "daffa@gmail.com", "password": "1234567890", "full_name": "Daffa"}
+ADMIN_USER = {"email": "admin@gmail.com", "password": "adminajah", "full_name": "Admin Course"}
+
+
+def P(prompt, steps, answer):
+    return {"prompt": prompt, "steps": steps, "answer": answer}
+
+
+def T(chapter_label, title, summary, formula, problems):
+    return {
+        "chapter_label": chapter_label,
+        "title": title,
+        "summary": summary,
+        "formula": formula,
+        "problems": problems,
+    }
+
+
+# Grounded in the official Kemdikbud "Buku Siswa" Kurikulum Merdeka textbooks
+# found under Downloads/Math (daftar isi read directly from each grade's PDF).
+MATH_CURRICULUM = [
+    {
+        "grade": {"code": "7", "name": "Kelas 7", "order": 1},
+        "topics": [
+            T("Bab 1 - Bilangan Bulat", "Operasi Hitung Bilangan Bulat",
+              "Aturan menjumlahkan, mengurangkan, mengalikan, dan membagi bilangan bulat positif, negatif, dan nol.",
+              "a + (-b) = a - b\na - (-b) = a + b\n(+)x(+)=(+), (-)x(-)=(+), (+)x(-)=(-)\n(+):(+)=(+), (-):(-)=(+), (+):(-)=(-)",
+              [
+                  P("Suhu di Puncak Jaya adalah -5°C. Jika suhu naik 12°C, berapa suhu sekarang?",
+                    ["Suhu awal = -5°C", "Kenaikan suhu = +12°C", "Suhu akhir = -5 + 12", "-5 + 12 = 7"], "7°C"),
+                  P("Hitunglah hasil dari -8 - (-15) + 3.",
+                    ["-8 - (-15) = -8 + 15 = 7 (mengurangi bilangan negatif sama dengan menambah lawannya)", "7 + 3 = 10"], "10"),
+                  P("Hasil dari (-6) x 4 : (-3) adalah...",
+                    ["(-6) x 4 = -24 (positif dikali negatif menghasilkan negatif)", "-24 : (-3) = 8 (negatif dibagi negatif menghasilkan positif)"], "8"),
+              ]),
+            T("Bab 4 - Bentuk Aljabar", "Operasi Bentuk Aljabar",
+              "Menyederhanakan bentuk aljabar dengan menjumlahkan suku sejenis, dan mengalikan bentuk aljabar dengan sifat distributif.",
+              "Suku sejenis: ax + bx = (a+b)x\nSifat distributif: a(b+c) = ab + ac\n(a+b)(c+d) = ac + ad + bc + bd",
+              [
+                  P("Sederhanakan bentuk aljabar berikut: 5x + 3y - 2x + 7y",
+                    ["Kelompokkan suku sejenis: (5x - 2x) + (3y + 7y)", "5x - 2x = 3x", "3y + 7y = 10y", "Hasil: 3x + 10y"], "3x + 10y"),
+                  P("Jabarkan bentuk aljabar: 4(2x - 3)",
+                    ["Gunakan sifat distributif: 4(2x-3) = 4(2x) - 4(3)", "4(2x) = 8x", "4(3) = 12", "Hasil: 8x - 12"], "8x - 12"),
+                  P("Jabarkan dan sederhanakan: (x + 2)(x + 5)",
+                    ["Gunakan sifat distributif: (x+2)(x+5) = x.x + x.5 + 2.x + 2.5", "= x² + 5x + 2x + 10", "Gabungkan suku sejenis: 5x + 2x = 7x", "Hasil: x² + 7x + 10"], "x² + 7x + 10"),
+              ]),
+            T("Bab 3 - Rasio", "Rasio dan Skala",
+              "Rasio membandingkan dua besaran sejenis; skala adalah rasio antara ukuran gambar/peta dengan ukuran sebenarnya.",
+              "Rasio a:b = a/b\nSkala = Ukuran pada peta : Ukuran sebenarnya\nUkuran sebenarnya = Ukuran pada peta ÷ Skala",
+              [
+                  P("Perbandingan kelereng Andi dan Budi adalah 3:5. Jika jumlah kelereng mereka 64, berapa kelereng Andi?",
+                    ["Total bagian = 3 + 5 = 8 bagian", "Nilai 1 bagian = 64 ÷ 8 = 8", "Kelereng Andi = 3 x 8 = 24"], "24 kelereng"),
+                  P("Sebuah peta berskala 1:2.000.000. Jika jarak dua kota pada peta 4 cm, berapa jarak sebenarnya?",
+                    ["Jarak sebenarnya = jarak pada peta x penyebut skala", "= 4 cm x 2.000.000 = 8.000.000 cm", "Ubah ke km: 8.000.000 cm = 80 km"], "80 km"),
+                  P("Untuk 6 gelas jus dibutuhkan 4 buah jeruk. Berapa jeruk dibutuhkan untuk 15 gelas jus?",
+                    ["Rasio jeruk:gelas = 4:6 = 2:3", "Perbandingan senilai: 2/3 = x/15", "x = (2 x 15)/3 = 30/3", "x = 10"], "10 buah jeruk"),
+              ]),
+        ],
+    },
+    {
+        "grade": {"code": "8", "name": "Kelas 8", "order": 2},
+        "topics": [
+            T("Bab 2 - Teorema Pythagoras", "Teorema Pythagoras",
+              "Pada segitiga siku-siku, kuadrat sisi miring (hipotenusa) sama dengan jumlah kuadrat dua sisi lainnya.",
+              "c² = a² + b² (c = sisi miring)\na = √(c² - b²)\nb = √(c² - a²)",
+              [
+                  P("Sebuah segitiga siku-siku memiliki sisi tegak 6 cm dan 8 cm. Berapa panjang sisi miringnya?",
+                    ["c² = a² + b²", "c² = 6² + 8² = 36 + 64 = 100", "c = √100 = 10"], "10 cm"),
+                  P("Tangga sepanjang 13 m disandarkan pada tembok. Jarak kaki tangga ke tembok 5 m. Berapa tinggi tangga menyentuh tembok?",
+                    ["c = 13 m (sisi miring), a = 5 m", "b² = c² - a² = 13² - 5² = 169 - 25 = 144", "b = √144 = 12"], "12 m"),
+                  P("Apakah segitiga dengan sisi 9 cm, 12 cm, dan 15 cm merupakan segitiga siku-siku?",
+                    ["Sisi terpanjang 15 sebagai c, sisi lain a=9, b=12", "a² + b² = 9² + 12² = 81 + 144 = 225", "c² = 15² = 225", "Karena a²+b² = c² (225=225), segitiga tersebut siku-siku"], "Ya, siku-siku (tripel Pythagoras 9-12-15)"),
+              ]),
+            T("Bab 3 - Persamaan Linier Satu Variabel", "Persamaan Linear Satu Variabel",
+              "Persamaan dengan satu variabel berpangkat satu, diselesaikan dengan menjaga kesetaraan kedua ruas.",
+              "ax + b = c  →  x = (c - b) / a",
+              [
+                  P("Selesaikan persamaan: 3x + 7 = 22",
+                    ["3x + 7 = 22", "Kurangi kedua ruas dengan 7: 3x = 15", "Bagi kedua ruas dengan 3: x = 5"], "x = 5"),
+                  P("Selesaikan persamaan: 5x - 4 = 2x + 11",
+                    ["5x - 4 = 2x + 11", "Kurangi 2x dari kedua ruas: 3x - 4 = 11", "Tambah 4 ke kedua ruas: 3x = 15", "Bagi 3: x = 5"], "x = 5"),
+                  P("Keliling persegi panjang 34 cm. Panjangnya 3 cm lebih dari lebarnya. Tentukan lebarnya.",
+                    ["Misal lebar = x, panjang = x + 3", "Keliling = 2(p+l) = 2(x+3+x) = 34", "2(2x+3) = 34 → 4x + 6 = 34", "4x = 28 → x = 7"], "Lebar = 7 cm"),
+              ]),
+            T("Bab 5 - Persamaan Garis Lurus", "Persamaan Garis Lurus",
+              "Persamaan garis lurus berbentuk y = mx + c, dengan m = gradien dan c = titik potong sumbu y.",
+              "y = mx + c\nGradien dua titik: m = (y2-y1)/(x2-x1)\nGaris melalui satu titik: y - y1 = m(x - x1)",
+              [
+                  P("Tentukan gradien garis yang melalui titik (2,3) dan (6,11).",
+                    ["m = (y2-y1)/(x2-x1)", "m = (11-3)/(6-2) = 8/4", "m = 2"], "m = 2"),
+                  P("Tentukan persamaan garis melalui titik (1,4) dengan gradien 3.",
+                    ["y - y1 = m(x - x1)", "y - 4 = 3(x - 1)", "y - 4 = 3x - 3", "y = 3x + 1"], "y = 3x + 1"),
+                  P("Diketahui garis y = 2x + 5. Tentukan titik potong dengan sumbu x dan sumbu y.",
+                    ["Titik potong sumbu y: x=0 → y = 2(0)+5 = 5, titik (0,5)", "Titik potong sumbu x: y=0 → 0 = 2x+5", "2x = -5 → x = -2,5, titik (-2,5, 0)"], "(0,5) dan (-2,5, 0)"),
+              ]),
+        ],
+    },
+    {
+        "grade": {"code": "9", "name": "Kelas 9", "order": 3},
+        "topics": [
+            T("Bab 1 - SPLDV", "Sistem Persamaan Linear Dua Variabel",
+              "Sistem dua persamaan linear dua variabel, diselesaikan dengan metode substitusi, eliminasi, atau campuran.",
+              "Eliminasi: samakan koefisien salah satu variabel, jumlahkan/kurangkan kedua persamaan\nSubstitusi: nyatakan satu variabel dalam variabel lain",
+              [
+                  P("Selesaikan dengan eliminasi: 2x + y = 10 dan x - y = 2",
+                    ["2x + y = 10 ...(1)", "x - y = 2 ...(2)", "Jumlahkan (1)+(2): 3x = 12 → x = 4", "Substitusi ke (2): 4 - y = 2 → y = 2"], "x = 4, y = 2"),
+                  P("Selesaikan dengan substitusi: y = x + 3 dan 2x + y = 15",
+                    ["Substitusi y=x+3 ke persamaan kedua: 2x + (x+3) = 15", "3x + 3 = 15 → 3x = 12 → x = 4", "y = x + 3 = 4 + 3 = 7"], "x = 4, y = 7"),
+                  P("Harga 2 buku + 3 pensil = Rp16.000. Harga 4 buku + 1 pensil = Rp22.000. Tentukan harga 1 buku.",
+                    ["Misal buku=x, pensil=y: 2x+3y=16000 ...(1), 4x+y=22000 ...(2)", "Kalikan (2) dengan 3: 12x+3y=66000 ...(3)", "(3)-(1): 10x = 50000", "x = 5000"], "Harga 1 buku = Rp5.000"),
+              ]),
+            T("Bab 2 - Bangun Ruang Sisi Lengkung", "Volume Tabung, Kerucut, dan Bola",
+              "Menghitung volume bangun ruang sisi lengkung menggunakan konstanta π.",
+              "Volume Tabung = π r² t\nVolume Kerucut = (1/3) π r² t\nVolume Bola = (4/3) π r³",
+              [
+                  P("Tabung berjari-jari 7 cm dan tinggi 10 cm. Hitung volumenya (π=22/7).",
+                    ["Volume = π r² t", "= 22/7 x 7² x 10 = 22/7 x 49 x 10", "= 22 x 7 x 10 = 1540"], "1.540 cm³"),
+                  P("Kerucut berjari-jari alas 6 cm dan tinggi 14 cm. Hitung volumenya (π=22/7).",
+                    ["Volume = (1/3) π r² t", "= (1/3) x 22/7 x 36 x 14", "= (1/3) x 22 x 36 x 2 = (1/3) x 1584"], "528 cm³"),
+                  P("Bola berjari-jari 21 cm. Hitung volumenya (π=22/7).",
+                    ["Volume = (4/3) π r³", "21³ = 9261", "22/7 x 9261 = 29106", "(4/3) x 29106 = 38808"], "38.808 cm³"),
+              ]),
+            T("Bab 4 - Peluang dan Pemilihan Sampel", "Peluang Kejadian",
+              "Peluang suatu kejadian adalah perbandingan banyak kejadian yang diharapkan dengan banyak seluruh kejadian yang mungkin.",
+              "P(A) = n(A) / n(S)\n0 ≤ P(A) ≤ 1\nFrekuensi Harapan = P(A) x banyak percobaan",
+              [
+                  P("Sebuah dadu dilempar sekali. Berapa peluang muncul mata dadu genap?",
+                    ["S = {1,2,3,4,5,6}, n(S)=6", "A = mata dadu genap = {2,4,6}, n(A)=3", "P(A) = 3/6 = 1/2"], "1/2"),
+                  P("Kotak berisi 4 bola merah dan 6 bola putih. Diambil satu bola acak. Peluang terambil bola merah?",
+                    ["Total bola = 10, n(S)=10", "n(A) = bola merah = 4", "P(A) = 4/10 = 2/5"], "2/5"),
+                  P("Sebuah koin dilempar 50 kali. Berapa frekuensi harapan muncul sisi angka?",
+                    ["P(angka) = 1/2", "Frekuensi Harapan = P(A) x banyak percobaan", "= 1/2 x 50 = 25"], "25 kali"),
+              ]),
+        ],
+    },
+    {
+        "grade": {"code": "10", "name": "Kelas 10", "order": 4},
+        "topics": [
+            T("Bab 1 - Eksponen", "Eksponen dan Bentuk Akar",
+              "Aturan pangkat (eksponen) dan operasi bentuk akar.",
+              "a^m x a^n = a^(m+n)\na^m / a^n = a^(m-n)\n(a^m)^n = a^(mn)\n√a x √b = √(ab)",
+              [
+                  P("Sederhanakan: 2³ x 2⁴",
+                    ["Gunakan a^m x a^n = a^(m+n)", "2³ x 2⁴ = 2^(3+4) = 2⁷", "2⁷ = 128"], "128"),
+                  P("Sederhanakan: (3²)³",
+                    ["Gunakan (a^m)^n = a^(mn)", "(3²)³ = 3^(2x3) = 3⁶", "3⁶ = 729"], "729"),
+                  P("Sederhanakan bentuk akar: √12 + √27",
+                    ["√12 = √(4x3) = 2√3", "√27 = √(9x3) = 3√3", "2√3 + 3√3 = 5√3"], "5√3"),
+              ]),
+            T("Bab 3 - Perbandingan Trigonometri", "Perbandingan Trigonometri",
+              "Perbandingan sisi-sisi pada segitiga siku-siku terhadap salah satu sudutnya.",
+              "sin θ = depan/miring\ncos θ = samping/miring\ntan θ = depan/samping = sin θ/cos θ",
+              [
+                  P("Pada segitiga siku-siku, sisi depan sudut θ=6, sisi miring=10, sisi samping=8. Tentukan sin θ dan cos θ.",
+                    ["sin θ = depan/miring = 6/10 = 3/5", "cos θ = samping/miring = 8/10 = 4/5"], "sin θ = 3/5, cos θ = 4/5"),
+                  P("Tiang setinggi 12 m membentuk sudut elevasi 30° dari titik pengamatan. Berapa jarak titik pengamatan ke kaki tiang (tan 30° ≈ 0,577)?",
+                    ["tan θ = tinggi/jarak", "tan 30° = 12/jarak", "jarak = 12/0,577 ≈ 20,8"], "≈ 20,8 m"),
+                  P("Tentukan nilai dari sin 30° + cos 60°.",
+                    ["sin 30° = 1/2 (sudut istimewa)", "cos 60° = 1/2 (sudut istimewa)", "1/2 + 1/2 = 1"], "1"),
+              ]),
+            T("Bab 2 - Barisan dan Deret", "Barisan dan Deret",
+              "Barisan aritmetika memiliki beda tetap; barisan geometri memiliki rasio tetap.",
+              "Barisan Aritmetika: Un = a + (n-1)b\nDeret Aritmetika: Sn = n/2 (2a + (n-1)b)\nBarisan Geometri: Un = a.r^(n-1)",
+              [
+                  P("Tentukan suku ke-10 dari barisan aritmetika 3, 7, 11, 15, ...",
+                    ["a=3, b=7-3=4", "Un = a + (n-1)b", "U10 = 3 + (10-1)(4) = 3 + 36 = 39"], "39"),
+                  P("Tentukan jumlah 20 suku pertama deret aritmetika 2 + 5 + 8 + 11 + ...",
+                    ["a=2, b=3, n=20", "Sn = n/2 (2a + (n-1)b)", "S20 = 10(4 + 57) = 10 x 61 = 610"], "610"),
+                  P("Tentukan suku ke-6 dari barisan geometri 2, 6, 18, 54, ...",
+                    ["a=2, r=6/2=3", "Un = a.r^(n-1)", "U6 = 2.3^5 = 2 x 243 = 486"], "486"),
+              ]),
+        ],
+    },
+    {
+        "grade": {"code": "11", "name": "Kelas 11", "order": 5},
+        "topics": [
+            T("Bab 1 - Komposisi Fungsi dan Fungsi Invers", "Komposisi Fungsi dan Fungsi Invers",
+              "Komposisi fungsi menggabungkan dua fungsi menjadi satu; fungsi invers adalah kebalikan dari suatu fungsi.",
+              "(f∘g)(x) = f(g(x))\nJika y = f(x), tukar x dan y lalu selesaikan untuk y untuk mendapat f⁻¹(x)",
+              [
+                  P("Diketahui f(x) = 2x + 3 dan g(x) = x². Tentukan (f∘g)(x).",
+                    ["(f∘g)(x) = f(g(x)) = f(x²)", "= 2(x²) + 3"], "2x² + 3"),
+                  P("Diketahui f(x) = 3x - 6. Tentukan f⁻¹(x).",
+                    ["Misal y = 3x - 6", "Tukar x dan y: x = 3y - 6", "3y = x + 6 → y = (x+6)/3"], "f⁻¹(x) = (x + 6)/3"),
+                  P("Diketahui f(x) = x + 4 dan g(x) = 2x - 1. Tentukan (g∘f)(3).",
+                    ["f(3) = 3 + 4 = 7", "(g∘f)(3) = g(f(3)) = g(7)", "g(7) = 2(7) - 1 = 13"], "13"),
+              ]),
+            T("Bab 2 - Lingkaran", "Persamaan Lingkaran",
+              "Persamaan lingkaran dengan pusat (a,b) dan jari-jari r.",
+              "(x-a)² + (y-b)² = r²\nPusat (0,0): x² + y² = r²",
+              [
+                  P("Tentukan persamaan lingkaran dengan pusat (2,-3) dan jari-jari 5.",
+                    ["(x-a)² + (y-b)² = r²", "(x-2)² + (y-(-3))² = 5²", "(x-2)² + (y+3)² = 25"], "(x-2)² + (y+3)² = 25"),
+                  P("Tentukan pusat dan jari-jari lingkaran x² + y² = 49.",
+                    ["Bandingkan dengan x²+y²=r²", "r² = 49 → r = 7", "Pusat = (0,0)"], "Pusat (0,0), jari-jari 7"),
+                  P("Lingkaran berpusat di (1,2) melalui titik (4,6). Tentukan persamaannya.",
+                    ["r = √((4-1)² + (6-2)²) = √(9+16) = √25 = 5", "Persamaan: (x-1)² + (y-2)² = 5²"], "(x-1)² + (y-2)² = 25"),
+              ]),
+            T("Bab 3 - Statistika", "Analisis Korelasi dan Regresi",
+              "Koefisien korelasi (r) mengukur kekuatan hubungan antar dua variabel, bernilai antara -1 dan 1.",
+              "-1 ≤ r ≤ 1\nr mendekati ±1: hubungan kuat, r mendekati 0: hubungan lemah\nKoefisien determinasi = r²",
+              [
+                  P("Koefisien korelasi jam belajar dan nilai ujian adalah r=0,85. Apa artinya?",
+                    ["|r|=0,85 mendekati 1 → hubungan sangat kuat", "Tanda positif → hubungan searah"], "Hubungan positif yang kuat antara jam belajar dan nilai ujian"),
+                  P("Koefisien korelasi dua variabel adalah r=-0,9. Apa yang dapat disimpulkan?",
+                    ["|r|=0,9 mendekati 1 → hubungan sangat kuat", "Tanda negatif → hubungan berlawanan arah"], "Hubungan negatif yang kuat (berbanding terbalik)"),
+                  P("Jika r=0,6, berapa koefisien determinasinya dalam persen?",
+                    ["Koefisien determinasi = r²", "= 0,6² = 0,36", "0,36 x 100% = 36%"], "36%"),
+              ]),
+        ],
+    },
+    {
+        "grade": {"code": "12", "name": "Kelas 12", "order": 6},
+        "topics": [
+            T("Bab 2 - Investasi dan Pinjaman", "Bunga Tunggal dan Bunga Majemuk",
+              "Bunga tunggal dihitung dari modal awal tetap; bunga majemuk dihitung dari modal yang terus bertambah.",
+              "Bunga Tunggal: Bn = M x i x n\nModal Akhir Tunggal: Mn = M(1 + i.n)\nModal Akhir Majemuk: Mn = M(1+i)^n",
+              [
+                  P("Tabungan Rp2.000.000 dengan bunga tunggal 5% per tahun. Berapa bunga setelah 3 tahun?",
+                    ["Bn = M x i x n", "= 2.000.000 x 0,05 x 3", "= 300.000"], "Rp300.000"),
+                  P("Modal Rp1.000.000 dengan bunga majemuk 10% per tahun. Berapa modal akhir setelah 2 tahun?",
+                    ["Mn = M(1+i)^n", "= 1.000.000 (1,1)²", "= 1.000.000 x 1,21 = 1.210.000"], "Rp1.210.000"),
+                  P("Modal Rp5.000.000 dengan bunga tunggal 8% per tahun. Modal akhir setelah 6 bulan?",
+                    ["n = 0,5 tahun", "Mn = M(1 + i.n) = 5.000.000(1 + 0,08x0,5)", "= 5.000.000 x 1,04 = 5.200.000"], "Rp5.200.000"),
+              ]),
+            T("Bab 3 - Kaidah Pencacahan", "Permutasi dan Kombinasi",
+              "Permutasi memperhatikan urutan, kombinasi tidak memperhatikan urutan.",
+              "Permutasi: P(n,r) = n!/(n-r)!\nKombinasi: C(n,r) = n!/(r!(n-r)!)",
+              [
+                  P("Dari 5 orang, dipilih ketua dan sekretaris (urutan diperhatikan). Berapa cara?",
+                    ["Permutasi karena urutan/jabatan diperhatikan", "P(5,2) = 5!/(5-2)! = 5!/3!", "= 5 x 4 = 20"], "20 cara"),
+                  P("Dari 8 pemain, dipilih 3 orang mewakili tim (urutan tidak diperhatikan). Berapa cara?",
+                    ["Kombinasi karena urutan tidak diperhatikan", "C(8,3) = 8!/(3!x5!) = (8x7x6)/(3x2x1)", "= 336/6 = 56"], "56 cara"),
+                  P("Plat nomor terdiri 2 huruf (26 pilihan, boleh berulang) + 3 angka (10 pilihan, boleh berulang). Berapa kemungkinan plat nomor?",
+                    ["Aturan pengisian tempat: kalikan semua pilihan", "26 x 26 x 10 x 10 x 10", "= 676 x 1000 = 676.000"], "676.000 plat nomor"),
+              ]),
+            T("Bab 4 - Peluang", "Peluang Kejadian Majemuk",
+              "Peluang gabungan dua kejadian atau lebih, termasuk kejadian saling lepas dan saling bebas.",
+              "Saling Lepas: P(A∪B) = P(A) + P(B)\nTidak Saling Lepas: P(A∪B) = P(A) + P(B) - P(A∩B)\nSaling Bebas: P(A∩B) = P(A) x P(B)",
+              [
+                  P("Dadu dilempar sekali. Peluang muncul mata dadu 2 atau 5 (saling lepas)?",
+                    ["P(2)=1/6, P(5)=1/6", "Saling lepas: P(2 atau 5) = P(2)+P(5)", "= 1/6 + 1/6 = 1/3"], "1/3"),
+                  P("Dua koin dilempar bersamaan. Peluang muncul gambar pada koin 1 DAN angka pada koin 2 (saling bebas)?",
+                    ["P(gambar koin1) = 1/2, P(angka koin2) = 1/2", "Saling bebas: P(A∩B) = P(A) x P(B)", "= 1/2 x 1/2 = 1/4"], "1/4"),
+                  P("Dari 52 kartu bridge, peluang terambil kartu As atau Hati (tidak saling lepas)?",
+                    ["P(As)=4/52, P(Hati)=13/52, P(As∩Hati)=1/52 (As Hati)", "P(As atau Hati) = P(As)+P(Hati)-P(As∩Hati)", "= 4/52+13/52-1/52 = 16/52 = 4/13"], "4/13"),
+              ]),
+        ],
+    },
+]
+
+# Reference book catalog -- files live under BACKEND/subjects/Math/ (moved there
+# from the Kemdikbud "Buku Sekolah Elektronik" download). Paths are relative to
+# BACKEND/subjects/. Only student-facing books (Buku Siswa) for grades 7-12 are
+# cataloged; teacher guides (Buku Guru) and SD-level books were left out of the
+# installable library for now.
+BOOKS = [
+    {"code": "math-7-primary", "grade_code": "7", "book_type": "siswa", "order": 1,
+     "title": "Matematika untuk SMP/MTs Kelas VII", "author": "Dicky Susanto, dkk. (Kemdikbud, 2022)",
+     "description": "Buku siswa utama Kurikulum Merdeka untuk Matematika kelas VII.",
+     "file_path": "Math/Kelas 7/Matematika-BS-KLS-VII.pdf"},
+    {"code": "math-7-sm1", "grade_code": "7", "book_type": "siswa", "order": 2,
+     "title": "Matematika SMP Kelas 7 - Semester 1", "author": "Kemdikbud",
+     "description": "Edisi cetak semester 1 untuk Matematika kelas VII.",
+     "file_path": "Math/Kelas 7/Matematika Sm1 SMP Kelas 7 BS press.pdf"},
+    {"code": "math-7-sm2", "grade_code": "7", "book_type": "siswa", "order": 3,
+     "title": "Matematika SMP Kelas 7 - Semester 2", "author": "Kemdikbud",
+     "description": "Edisi cetak semester 2 untuk Matematika kelas VII.",
+     "file_path": "Math/Kelas 7/Matematika Sm2 SMP Kelas 7 BS press.pdf"},
+
+    {"code": "math-8-primary", "grade_code": "8", "book_type": "siswa", "order": 1,
+     "title": "Matematika untuk SMP/MTs Kelas VIII", "author": "Mohammad Tohir, dkk. (Kemdikbud, 2022)",
+     "description": "Buku siswa utama Kurikulum Merdeka untuk Matematika kelas VIII.",
+     "file_path": "Math/Kelas 8/Matematika-BS-KLS-VIII-Baru.pdf"},
+    {"code": "math-8-sm1", "grade_code": "8", "book_type": "siswa", "order": 2,
+     "title": "Matematika SMP Kelas 8 - Semester 1", "author": "Kemdikbud",
+     "description": "Edisi cetak semester 1 untuk Matematika kelas VIII.",
+     "file_path": "Math/Kelas 8/Kelas 8 Matematika BS Sem 1 press.pdf"},
+    {"code": "math-8-sm2", "grade_code": "8", "book_type": "siswa", "order": 3,
+     "title": "Matematika SMP Kelas 8 - Semester 2", "author": "Kemdikbud",
+     "description": "Edisi cetak semester 2 untuk Matematika kelas VIII.",
+     "file_path": "Math/Kelas 8/Kelas 8 Matematika BS Sem 2 press.pdf"},
+
+    {"code": "math-9-primary", "grade_code": "9", "book_type": "siswa", "order": 1,
+     "title": "Matematika untuk SMP/MTs Kelas IX", "author": "Yosep Dwi Kristanto, dkk. (Kemdikbud, 2022)",
+     "description": "Buku siswa utama Kurikulum Merdeka untuk Matematika kelas IX.",
+     "file_path": "Math/Kelas 9/Matematika_BS_KLS_IX.pdf"},
+    {"code": "math-9-press", "grade_code": "9", "book_type": "siswa", "order": 2,
+     "title": "Matematika Kelas 9 - Edisi Cetak", "author": "Kemdikbud",
+     "description": "Edisi cetak alternatif untuk Matematika kelas IX.",
+     "file_path": "Math/Kelas 9/Kelas 9 MATEMATIKA BS press.pdf"},
+
+    {"code": "math-10-primary", "grade_code": "10", "book_type": "siswa", "order": 1,
+     "title": "Matematika untuk SMA/MA/SMK Kelas X (Edisi Revisi)", "author": "Kemdikbud",
+     "description": "Buku siswa utama Kurikulum Merdeka untuk Matematika kelas X.",
+     "file_path": "Math/Kelas 10/Matematika_BS_KLS_X_Rev.pdf"},
+    {"code": "math-10-press", "grade_code": "10", "book_type": "siswa", "order": 2,
+     "title": "Matematika Kelas X - Edisi Cetak", "author": "Kemdikbud",
+     "description": "Edisi cetak alternatif untuk Matematika kelas X.",
+     "file_path": "Math/Kelas 10/Kelas X Matematika BS press.pdf"},
+
+    {"code": "math-11-primary", "grade_code": "11", "book_type": "siswa", "order": 1,
+     "title": "Matematika untuk SMA/SMK Kelas XI", "author": "Dicky Susanto, dkk. (Kemdikbud, 2021)",
+     "description": "Buku siswa utama Kurikulum Merdeka untuk Matematika Umum kelas XI.",
+     "file_path": "Math/Kelas 11/Matematika-BS-KLS-XI.pdf"},
+    {"code": "math-11-press", "grade_code": "11", "book_type": "siswa", "order": 2,
+     "title": "Matematika Kelas XI - Edisi Cetak", "author": "Kemdikbud",
+     "description": "Edisi cetak alternatif untuk Matematika kelas XI.",
+     "file_path": "Math/Kelas 11/Matematika Kelas XI BS press.pdf"},
+    {"code": "math-11-lanjut", "grade_code": "11", "book_type": "referensi", "order": 3,
+     "title": "Matematika Tingkat Lanjut Kelas XI", "author": "Kemdikbud",
+     "description": "Buku pengayaan untuk siswa peminatan yang mengambil Matematika Tingkat Lanjut.",
+     "file_path": "Math/Kelas 11/Matematika_BS_KLS_XI_TL_Rev.pdf"},
+
+    {"code": "math-12-primary", "grade_code": "12", "book_type": "siswa", "order": 1,
+     "title": "Matematika untuk SMA/MA/SMK Kelas XII (Edisi Revisi)", "author": "Kemdikbud",
+     "description": "Buku siswa utama Kurikulum Merdeka untuk Matematika Umum kelas XII.",
+     "file_path": "Math/Kelas 12/Matematika_BS_KLS_XII_Rev.pdf"},
+    {"code": "math-12-press", "grade_code": "12", "book_type": "siswa", "order": 2,
+     "title": "Matematika Kelas XII - Edisi Cetak", "author": "Kemdikbud",
+     "description": "Edisi cetak alternatif untuk Matematika kelas XII.",
+     "file_path": "Math/Kelas 12/Kelas XII Matematika BS press.pdf"},
+    {"code": "math-12-lanjut", "grade_code": "12", "book_type": "referensi", "order": 3,
+     "title": "Matematika Lanjut Kelas XII", "author": "Kemdikbud",
+     "description": "Buku pengayaan untuk siswa peminatan yang mengambil Matematika Lanjut.",
+     "file_path": "Math/Kelas 12/Matematika-Lanjut-BS-KLS-XII.pdf"},
+    {"code": "math-12-tl-rev", "grade_code": "12", "book_type": "referensi", "order": 4,
+     "title": "Matematika Tingkat Lanjut Kelas XII (Revisi)", "author": "Kemdikbud",
+     "description": "Edisi revisi buku pengayaan Matematika Tingkat Lanjut kelas XII.",
+     "file_path": "Math/Kelas 12/Matematika_BS_XII_TL_Rev.pdf"},
+
+    {"code": "math-sma-bigbook", "grade_code": None, "book_type": "referensi", "order": 99,
+     "title": "Big Book Matematika SMA", "author": "Kemdikbud",
+     "description": "Kumpulan rangkuman materi Matematika SMA lintas kelas -- referensi umum, tidak terikat satu kelas.",
+     "file_path": "Math/Big-Book-matematika-SMA.pdf"},
+]
+
+# Maps a MathTopic title to the real book excerpt grounding it -- transcribed
+# directly from the source PDF (not written by hand), with the printed page
+# number for citation.
+TOPIC_SOURCES = {
+    "Operasi Hitung Bilangan Bulat": {
+        "book_code": "math-7-primary", "page": "hal. 5",
+        "excerpt": "Garis bilangan adalah garis yang berisi titik-titik di mana titik tersebut mewakili "
+                   "bilangan tertentu. Garis bilangan juga dapat membantu dalam membandingkan dan melakukan "
+                   "operasi hitung khususnya penjumlahan dan pengurangan bilangan bulat positif. Sisi sebelah "
+                   "kiri dan kanan garis bilangan dibuat seperti tanda panah, hal ini berarti garis bilangan "
+                   "panjangnya tidak terhingga.",
+    },
+    "Operasi Bentuk Aljabar": {
+        "book_code": "math-7-primary", "page": "hal. 141",
+        "excerpt": "Suku sejenis adalah suku yang memiliki variabel yang sama atau suku konstanta dalam "
+                   "bentuk aljabar. Penjumlahan dan pengurangan suku-suku sejenis ini dapat kalian lakukan "
+                   "dengan menggunakan sifat distributif dengan mengubah bentuk jabaran ke bentuk faktor, "
+                   "seperti contoh berikut: 5x + 7x = (5 + 7)x = 12x, dan 15n − 2n = (15 − 2)n = 13n.",
+    },
+    "Rasio dan Skala": {
+        "book_code": "math-7-primary", "page": "hal. 89",
+        "excerpt": "Perbandingan banyak gelas berisi susu dengan banyak gelas berisi cokelat dapat ditulis "
+                   "4 : 6 yang disederhanakan menjadi 2 : 3. Perhatikan bahwa tanda (:) bukan berarti "
+                   "pembagian. Perbandingan banyak gelas berisi susu terhadap banyak gelas berisi cokelat "
+                   "inilah yang disebut sebagai rasio.",
+    },
+    "Teorema Pythagoras": {
+        "book_code": "math-8-primary", "page": "hal. 46",
+        "excerpt": "Jembatan Kanor-Rengel melintasi Bengawan Solo dan menghubungkan Kecamatan Kanor dengan "
+                   "Kecamatan Rengel. Bahan utama jembatan ini terbuat dari baja dan struktur utamanya adalah "
+                   "segitiga siku-siku. Ilustrasi ini menunjukkan penerapan teorema Pythagoras dalam "
+                   "kehidupan sehari-hari, paling sering digunakan dalam konstruksi bangunan, baik jembatan "
+                   "maupun rumah.",
+    },
+    "Persamaan Linear Satu Variabel": {
+        "book_code": "math-8-primary", "page": "hal. 101",
+        "excerpt": "Variabel adalah huruf atau simbol yang digunakan untuk menyatakan suatu besaran atau "
+                   "nilai yang tidak diketahui dan nilainya dapat berubah. Koefisien adalah bilangan yang "
+                   "mewakili pengali variabel. Konstanta adalah bilangan yang memiliki nilai tetap.",
+    },
+    "Persamaan Garis Lurus": {
+        "book_code": "math-8-primary", "page": "hal. 211",
+        "excerpt": "Suatu perusahaan diizinkan untuk mengurangi nilai aset mereka. Depresiasi garis lurus "
+                   "adalah istilah akuntansi untuk praktik ini. CV. Spirit 45 menghabiskan Rp360.000.000,00 "
+                   "untuk sebuah truk baru. Nilai truk akan turun Rp12.000.000,00 setiap tahun. Harga "
+                   "kendaraan dinyatakan dalam persamaan penyusutan y = 360.000.000 − 12.000.000x, dengan x "
+                   "adalah umur truk dalam tahun.",
+    },
+    "Sistem Persamaan Linear Dua Variabel": {
+        "book_code": "math-9-primary", "page": "hal. 2",
+        "excerpt": "Dalam kehidupan sehari-hari, kita selalu menggunakan energi listrik misalnya untuk "
+                   "sumber penerangan dan penghasil gerak. Panel surya merupakan salah satu sumber energi "
+                   "listrik. Sistem persamaan linear dua variabel dapat digunakan untuk memodelkan dan "
+                   "memecahkan permasalahan kontekstual yang berkaitan dengan perdagangan, investasi, dan "
+                   "kecepatan.",
+    },
+    "Volume Tabung, Kerucut, dan Bola": {
+        "book_code": "math-9-primary", "page": "hal. 112",
+        "excerpt": "Sifat 2.13 Volume Tabung: Jika diketahui sebuah tabung memiliki jari-jari alas r dan "
+                   "tinggi t, maka volume tabung tersebut dapat dicari dengan rumus Volume Tabung = Luas "
+                   "Alas × Tinggi = πr²t.",
+    },
+    "Peluang Kejadian": {
+        "book_code": "math-9-primary", "page": "hal. 223",
+        "excerpt": "Banyak anggota ruang sampel disimbolkan dengan n(S). Sebagai contoh, ruang sampel dari "
+                   "percobaan pelemparan dua koin memiliki 4 anggota, sehingga ruang sampel di contoh "
+                   "tersebut memiliki banyak anggota n(S) = 4.",
+    },
+    "Eksponen dan Bentuk Akar": {
+        "book_code": "math-10-primary", "page": "hal. 4",
+        "excerpt": "Perkalian berulang adalah perkalian yang dilakukan secara berulang dengan faktor yang "
+                   "sama. Misalnya, 2×2×2×2×2×2 ditulis dengan 2⁶, dan 5×5×5×5×5×5×5×5 ditulis dengan 5⁸. "
+                   "Eksponen merupakan konsep matematika yang ada di sekitar kita dan sangat bermanfaat bagi "
+                   "pemecahan masalah manusia.",
+    },
+    "Perbandingan Trigonometri": {
+        "book_code": "math-10-primary", "page": "hal. 75",
+        "excerpt": "Panjang garis keliling bumi adalah 40.030 km. Tahukah kamu kalau 2.000 tahun yang lalu "
+                   "seorang matematikawan telah menemukan perkiraan bilangan yang sama? Bayangan dan "
+                   "perbandingan sudut bayangan telah terbukti bermanfaat dalam kisah Eratosthenes mengukur "
+                   "keliling bumi menggunakan konsep perbandingan trigonometri.",
+    },
+    "Barisan dan Deret": {
+        "book_code": "math-10-primary", "page": "hal. 37",
+        "excerpt": "Barisan dan deret sangat erat kaitannya dengan konsep pola bilangan yang telah kamu "
+                   "pelajari pada jenjang SMP. Penerapan barisan dan deret sangat mudah ditemui dalam "
+                   "kehidupan sehari-hari, seperti menghitung susunan kursi, mempelajari pembelahan bakteri, "
+                   "menentukan panjang lintasan bola yang dipantulkan, hingga menghitung bunga uang.",
+    },
+    "Komposisi Fungsi dan Fungsi Invers": {
+        "book_code": "math-11-primary", "page": "hal. 4",
+        "excerpt": "Fungsi merupakan suatu relasi yang menghubungkan satu anggota dari suatu himpunan tepat "
+                   "ke satu anggota di himpunan yang lain. Fungsi adalah relasi yang lebih spesifik. Fungsi "
+                   "biasa dinyatakan dalam bentuk f(x) = y, di mana f merupakan fungsi, x merupakan variabel "
+                   "masukan (input), dan y adalah variabel keluaran (output).",
+    },
+    "Persamaan Lingkaran": {
+        "book_code": "math-11-primary", "page": "hal. 50",
+        "excerpt": "Sudut pusat adalah sudut yang titik sudutnya terletak pada pusat lingkaran dan kaki-kaki "
+                   "sudutnya adalah jari-jari lingkaran. Sudut keliling adalah sudut yang titik sudutnya "
+                   "terletak pada lingkaran dan kaki-kakinya berupa tali busur -- yaitu ruas garis yang "
+                   "menghubungkan dua titik pada lingkaran.",
+    },
+    "Analisis Korelasi dan Regresi": {
+        "book_code": "math-11-primary", "page": "hal. 110",
+        "excerpt": "Suatu korelasi memiliki suatu standar nilai tingkat korelasi. Nilai ini merupakan ukuran "
+                   "deskriptif numerik dari korelasi yang disebut koefisien korelasi. Koefisien ini akan "
+                   "memberikan informasi arah tren data dan sekaligus tingkat korelasinya apakah kuat, "
+                   "sedang, atau lemah.",
+    },
+    "Bunga Tunggal dan Bunga Majemuk": {
+        "book_code": "math-12-primary", "page": "hal. 37",
+        "excerpt": "Koperasi simpan pinjam biasanya menggunakan bunga tunggal sebagai metode dalam transaksi "
+                   "pembiayaan. Bunga tunggal merupakan imbalan yang diberikan oleh koperasi kepada nasabah "
+                   "dalam periode tertentu secara tunggal. Suku bunga dapat diartikan sebagai balas jasa "
+                   "yang diberikan nasabah kepada bank atas peminjaman uang dari bank, atau balas jasa yang "
+                   "diberikan pihak bank kepada nasabah atas penyimpanan uang di bank.",
+    },
+    "Permutasi dan Kombinasi": {
+        "book_code": "math-12-primary", "page": "hal. 126",
+        "excerpt": "Menjelang pergantian kepengurusan OSIS SMA Semangat 45, akan dibentuk panitia inti "
+                   "sebanyak 4 orang dari 9 calon. Karena susunan tidak diperhatikan dari orang yang dipilih, "
+                   "digunakan formula kombinasi: C(n,r) = n!/(r!(n−r)!), sehingga C(9,4) = 9!/(4!·5!) = 126 "
+                   "cara.",
+    },
+    "Peluang Kejadian Majemuk": {
+        "book_code": "math-12-primary", "page": "hal. 127",
+        "excerpt": "Blaise Pascal menulis beberapa karya tentang matematika, termasuk teori peluang. Masalah "
+                   "perjudian memotivasi pengembangan teori peluang. Pada tahun 1654, ia meneliti masalah "
+                   "peluang bersama Pierre de Fermat, matematikawan terkenal lainnya, dan menemukan bahwa "
+                   "sistem permainan tidak akan pernah berpihak pada penjudi.",
+    },
+}
+
+CMS_CONTENT = [
+    {"title": "Pengenalan Bilangan Bulat", "description": "Video animasi pengantar operasi bilangan bulat untuk kelas 7.",
+     "content_type": "video", "video_path": "kelas7-bilangan-bulat.mp4", "thumbnail_url": ""},
+    {"title": "Membedah Teorema Pythagoras", "description": "Video pembuktian visual Teorema Pythagoras dan contoh penerapannya.",
+     "content_type": "video", "video_path": "kelas8-pythagoras.mp4", "thumbnail_url": ""},
+    {"title": "Trik Cepat Trigonometri Dasar", "description": "Video tips menghafal nilai trigonometri sudut istimewa.",
+     "content_type": "video", "video_path": "kelas10-trigonometri.mp4", "thumbnail_url": ""},
+    {"title": "Strategi Penalaran Umum UTBK", "description": "Video strategi mengerjakan soal penalaran umum UTBK dengan cepat dan tepat.",
+     "content_type": "video", "video_path": "utbk-penalaran-umum.mp4", "thumbnail_url": ""},
+    {"title": "Permutasi dan Kombinasi Tanpa Bingung", "description": "Video penjelasan perbedaan permutasi dan kombinasi dengan contoh soal kelas 12.",
+     "content_type": "video", "video_path": "kelas12-permutasi-kombinasi.mp4", "thumbnail_url": ""},
+]
+
+# (course_title, subject_code) is used to look up a seeded course to attach the review to.
+REVIEWS = [
+    {"course_title": "Operasi Hitung Bilangan Cacah", "author_name": "Rani Puspita", "rating": 5,
+     "comment": "Penjelasannya gampang dipahami, soal-soalnya juga mirip sama yang keluar di UAS kemarin."},
+    {"course_title": "Operasi Hitung Bilangan Cacah", "author_name": "Fajar Nugroho", "rating": 4,
+     "comment": "Bagus buat latihan anak SD, pembahasannya jelas."},
+    {"course_title": "Bangun Datar dan Bangun Ruang", "author_name": "Siti Aminah", "rating": 5,
+     "comment": "Akhirnya paham konsep Pythagoras dan bangun ruang, langkah-langkah pengerjaannya runtut banget."},
+    {"course_title": "Fungsi & Persamaan Kuadrat", "author_name": "Bayu Saputra", "rating": 4,
+     "comment": "Materinya lengkap, tapi semoga ke depannya ditambah lebih banyak soal HOTS."},
+    {"course_title": "Latihan Penalaran Umum", "author_name": "Dewi Lestari", "rating": 5,
+     "comment": "Sangat membantu persiapan UTBK, pembahasan logikanya detail dan mudah diikuti."},
+    {"course_title": "Latihan Penalaran Matematika", "author_name": "Arif Rahman", "rating": 4,
+     "comment": "Soal-soalnya menantang, cocok buat latihan sebelum tes beneran."},
+]
 
 
 def get_or_create_level(db, data):
@@ -600,21 +1116,37 @@ def get_or_create_course(db, subject_id, order, title, description):
 
 
 def replace_questions(db, course_id, questions):
-    db.query(Question).filter(Question.course_id == course_id).delete()
+    # Upsert by (course_id, order) instead of delete-then-reinsert: seeded demo
+    # QuizAttempts hold real FKs to these rows (quiz_answers.question_id), so
+    # deleting them here would break re-running seed.py once any attempt --
+    # demo or real -- references a course's questions.
+    existing_by_order = {
+        q.order: q
+        for q in db.query(Question).filter(Question.course_id == course_id).all()
+    }
+
     for order, item in enumerate(questions):
         options = item["options"]
-        db.add(Question(
-            course_id=course_id,
-            prompt=item["prompt"],
-            option_a=options[0],
-            option_b=options[1],
-            option_c=options[2],
-            option_d=options[3],
-            option_e=options[4] if len(options) > 4 else None,
-            correct_option=item["correct"],
-            explanation=item["explanation"],
-            order=order,
-        ))
+        question = existing_by_order.pop(order, None)
+        if not question:
+            question = Question(course_id=course_id, order=order)
+            db.add(question)
+
+        question.prompt = item["prompt"]
+        question.option_a = options[0]
+        question.option_b = options[1]
+        question.option_c = options[2]
+        question.option_d = options[3]
+        question.option_e = options[4] if len(options) > 4 else None
+        question.correct_option = item["correct"]
+        question.explanation = item["explanation"]
+
+    # Any leftover rows are from a previously-longer question set for this
+    # course; only safe to drop if no attempt has answered them.
+    for stale in existing_by_order.values():
+        if db.query(QuizAnswer).filter(QuizAnswer.question_id == stale.id).first():
+            continue
+        db.delete(stale)
 
 
 def seed_curriculum(db):
@@ -641,20 +1173,225 @@ def seed_curriculum(db):
     return level_count, subject_count, course_count, question_count
 
 
-def seed_demo_user(db):
-    existing = db.query(User).filter(User.email == DEMO_USER["email"]).first()
+def seed_user(db, user_data, is_admin=False):
+    existing = db.query(User).filter(User.email == user_data["email"]).first()
     if existing:
         return existing
 
     user = User(
-        email=DEMO_USER["email"],
-        hashed_password=hash_password(DEMO_USER["password"]),
-        full_name=DEMO_USER["full_name"],
+        email=user_data["email"],
+        hashed_password=hash_password(user_data["password"]),
+        full_name=user_data["full_name"],
+        is_admin=is_admin,
     )
     db.add(user)
     db.commit()
     db.refresh(user)
     return user
+
+
+def get_or_create_math_grade(db, data):
+    grade = db.query(MathGrade).filter(MathGrade.code == data["code"]).first()
+    if grade:
+        return grade
+    grade = MathGrade(**data)
+    db.add(grade)
+    db.flush()
+    return grade
+
+
+def get_or_create_math_topic(db, grade_id, order, block, book_id_by_code):
+    topic = (
+        db.query(MathTopic)
+        .filter(MathTopic.grade_id == grade_id, MathTopic.title == block["title"])
+        .first()
+    )
+    if not topic:
+        topic = MathTopic(grade_id=grade_id, title=block["title"])
+        db.add(topic)
+
+    topic.chapter_label = block["chapter_label"]
+    topic.summary = block["summary"]
+    topic.formula = block["formula"]
+    topic.order = order
+
+    source = TOPIC_SOURCES.get(block["title"])
+    if source:
+        topic.book_id = book_id_by_code.get(source["book_code"])
+        topic.source_excerpt = source["excerpt"]
+        topic.source_page = source["page"]
+
+    db.flush()
+    return topic
+
+
+def replace_math_problems(db, topic_id, problems):
+    db.query(MathProblem).filter(MathProblem.topic_id == topic_id).delete()
+    for order, item in enumerate(problems):
+        db.add(MathProblem(
+            topic_id=topic_id,
+            prompt=item["prompt"],
+            solution_steps="\n".join(item["steps"]),
+            final_answer=item["answer"],
+            order=order,
+        ))
+
+
+def seed_math_grades(db):
+    for grade_block in MATH_CURRICULUM:
+        get_or_create_math_grade(db, grade_block["grade"])
+    db.commit()
+
+
+def get_or_create_book(db, grade_id_by_code, data):
+    book = db.query(Book).filter(Book.code == data["code"]).first()
+    grade_id = grade_id_by_code.get(data["grade_code"]) if data["grade_code"] else None
+    if not book:
+        book = Book(code=data["code"])
+        db.add(book)
+
+    book.subject_code = "MATH"
+    book.grade_id = grade_id
+    book.title = data["title"]
+    book.author = data["author"]
+    book.description = data["description"]
+    book.book_type = data["book_type"]
+    book.file_path = data["file_path"]
+    book.order = data["order"]
+    db.flush()
+    return book
+
+
+def seed_books(db):
+    grades = {g.code: g.id for g in db.query(MathGrade).all()}
+    book_id_by_code = {}
+    for data in BOOKS:
+        book = get_or_create_book(db, grades, data)
+        book_id_by_code[data["code"]] = book.id
+    db.commit()
+    return book_id_by_code
+
+
+def seed_math_curriculum(db, book_id_by_code):
+    grade_count = topic_count = problem_count = 0
+
+    for grade_block in MATH_CURRICULUM:
+        grade = get_or_create_math_grade(db, grade_block["grade"])
+        grade_count += 1
+
+        for order, topic_block in enumerate(grade_block["topics"], start=1):
+            topic = get_or_create_math_topic(db, grade.id, order, topic_block, book_id_by_code)
+            topic_count += 1
+
+            replace_math_problems(db, topic.id, topic_block["problems"])
+            problem_count += len(topic_block["problems"])
+
+    db.commit()
+    return grade_count, topic_count, problem_count
+
+
+def seed_book_installs(db, demo_user):
+    if db.query(BookInstall).count() > 0:
+        return 0
+
+    codes_to_install = ["math-7-primary", "math-8-primary", "math-10-primary"]
+    installed = 0
+    for code in codes_to_install:
+        book = db.query(Book).filter(Book.code == code).first()
+        if book:
+            db.add(BookInstall(user_id=demo_user.id, book_id=book.id))
+            installed += 1
+    db.commit()
+    return installed
+
+
+DEMO_ATTEMPTS = [
+    # (course_title, days_ago, correct_count out of 5) -- spread across levels/
+    # subjects with a generally improving trend, for a realistic-looking
+    # progress dashboard.
+    ("Operasi Hitung Bilangan Cacah", 13, 2),
+    ("Simple Present & Past Tense", 12, 3),
+    ("Aljabar dan Persamaan Linear Satu Variabel", 10, 3),
+    ("Sistem Organ pada Manusia", 9, 4),
+    ("Fungsi & Persamaan Kuadrat", 7, 3),
+    ("Trigonometri Dasar", 6, 4),
+    ("Latihan Penalaran Umum", 4, 3),
+    ("Latihan Literasi Bahasa Indonesia", 3, 4),
+    ("Latihan Penalaran Matematika", 1, 4),
+    ("Reading Comprehension: Descriptive Text", 0, 5),
+]
+
+
+def seed_demo_attempts(db, demo_user):
+    if db.query(QuizAttempt).filter(QuizAttempt.user_id == demo_user.id).count() > 0:
+        return 0
+
+    seeded = 0
+    for course_title, days_ago, correct_count in DEMO_ATTEMPTS:
+        course = db.query(Course).filter(Course.title == course_title).first()
+        if not course:
+            continue
+
+        questions = db.query(Question).filter(Question.course_id == course.id).order_by(Question.order).all()
+        if not questions:
+            continue
+
+        total = len(questions)
+        correct_count = min(correct_count, total)
+        submitted_at = datetime.now(timezone.utc) - timedelta(days=days_ago, hours=random.randint(0, 12))
+
+        answers = []
+        for i, question in enumerate(questions):
+            if i < correct_count:
+                answers.append(QuizAnswer(question_id=question.id, selected_option=question.correct_option, is_correct=True))
+            else:
+                answers.append(QuizAnswer(question_id=question.id, selected_option=None, is_correct=False))
+
+        attempt = QuizAttempt(
+            user_id=demo_user.id,
+            course_id=course.id,
+            score=round((correct_count / total) * 100, 2),
+            correct_count=correct_count,
+            total_questions=total,
+            submitted_at=submitted_at,
+            answers=answers,
+        )
+        db.add(attempt)
+        seeded += 1
+
+    db.commit()
+    return seeded
+
+
+def seed_cms_content(db, admin_user):
+    if db.query(ContentItem).count() > 0:
+        return 0
+
+    for item in CMS_CONTENT:
+        db.add(ContentItem(**item, created_by_id=admin_user.id))
+    db.commit()
+    return len(CMS_CONTENT)
+
+
+def seed_reviews(db):
+    if db.query(Review).count() > 0:
+        return 0
+
+    seeded = 0
+    for review in REVIEWS:
+        course = db.query(Course).filter(Course.title == review["course_title"]).first()
+        if not course:
+            continue
+        db.add(Review(
+            course_id=course.id,
+            user_id=None,
+            author_name=review["author_name"],
+            rating=review["rating"],
+            comment=review["comment"],
+        ))
+        seeded += 1
+    db.commit()
+    return seeded
 
 
 def main():
@@ -671,8 +1408,39 @@ def main():
         print(f"  -> {levels} levels, {subjects} subjects, {courses} courses, {questions} questions")
 
         print("Seeding demo user...")
-        user = seed_demo_user(db)
+        user = seed_user(db, DEMO_USER, is_admin=False)
         print(f"  -> demo user ready: {user.email} / {DEMO_USER['password']}")
+
+        print("Seeding admin user...")
+        admin = seed_user(db, ADMIN_USER, is_admin=True)
+        print(f"  -> admin user ready: {admin.email} / {ADMIN_USER['password']}")
+
+        print("Seeding math grades...")
+        seed_math_grades(db)
+
+        print("Seeding reference book catalog...")
+        book_id_by_code = seed_books(db)
+        print(f"  -> {len(book_id_by_code)} books cataloged from BACKEND/subjects/Math")
+
+        print("Seeding math learning content...")
+        grades, topics, problems = seed_math_curriculum(db, book_id_by_code)
+        print(f"  -> {grades} grades, {topics} topics, {problems} worked problems")
+
+        print("Seeding demo book installs...")
+        install_count = seed_book_installs(db, user)
+        print(f"  -> {install_count} books installed for demo user")
+
+        print("Seeding demo quiz attempt history...")
+        attempt_count = seed_demo_attempts(db, user)
+        print(f"  -> {attempt_count} quiz attempts seeded for demo user's progress dashboard")
+
+        print("Seeding CMS video content...")
+        content_count = seed_cms_content(db, admin)
+        print(f"  -> {content_count} CMS content items (video files not yet uploaded)")
+
+        print("Seeding dummy reviews...")
+        review_count = seed_reviews(db)
+        print(f"  -> {review_count} reviews")
     finally:
         db.close()
 

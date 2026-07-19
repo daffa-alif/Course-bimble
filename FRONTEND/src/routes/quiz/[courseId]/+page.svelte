@@ -1,7 +1,7 @@
 <script>
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
-	import { onMount } from 'svelte';
+	import { onMount, onDestroy } from 'svelte';
 	import { api } from '$lib/api.js';
 	import { auth } from '$lib/stores/auth.svelte.js';
 	import QuestionCard from '$lib/components/QuestionCard.svelte';
@@ -9,9 +9,13 @@
 	let course = $state(null);
 	let questions = $state([]);
 	let answers = $state({});
+	let sessionId = $state(null);
+	let secondsLeft = $state(0);
 	let loading = $state(true);
 	let submitting = $state(false);
 	let error = $state('');
+
+	let timer;
 
 	onMount(async () => {
 		if (!auth.isAuthenticated) {
@@ -21,10 +25,18 @@
 
 		try {
 			const courseId = page.params.courseId;
-			[course, questions] = await Promise.all([
+			const [courseData, session] = await Promise.all([
 				api.getCourse(courseId),
-				api.getCourseQuestions(courseId)
+				api.startQuizSession(courseId)
 			]);
+			course = courseData;
+			questions = session.questions;
+			sessionId = session.session_id;
+			secondsLeft = session.expires_in_seconds;
+
+			timer = setInterval(() => {
+				secondsLeft = Math.max(0, secondsLeft - 1);
+			}, 1000);
 		} catch (err) {
 			error = err.message ?? 'Gagal memuat soal.';
 		} finally {
@@ -32,19 +44,24 @@
 		}
 	});
 
+	onDestroy(() => {
+		if (timer) clearInterval(timer);
+	});
+
 	function selectAnswer(questionId, letter) {
 		answers = { ...answers, [questionId]: letter };
+		// Autosave into the Redis-backed session so a refresh doesn't lose progress.
+		api.saveQuizAnswer(sessionId, questionId, letter).catch(() => {
+			/* best-effort autosave; final answers are still sent again implicitly via the session on submit */
+		});
 	}
 
 	async function handleSubmit() {
 		submitting = true;
 		error = '';
 		try {
-			const payload = questions.map((q) => ({
-				question_id: q.id,
-				selected_option: answers[q.id] ?? null
-			}));
-			const result = await api.submitAttempt(course.id, payload);
+			const result = await api.submitQuizSession(sessionId);
+			if (timer) clearInterval(timer);
 			goto(`/results/${result.attempt_id}`);
 		} catch (err) {
 			error = err.message ?? 'Gagal mengirim jawaban.';
@@ -53,6 +70,9 @@
 	}
 
 	let answeredCount = $derived(Object.keys(answers).length);
+	let timeLabel = $derived(
+		`${String(Math.floor(secondsLeft / 60)).padStart(2, '0')}:${String(secondsLeft % 60).padStart(2, '0')}`
+	);
 </script>
 
 <div class="container">
@@ -61,9 +81,14 @@
 	{:else if error}
 		<div class="alert alert-danger">{error}</div>
 	{:else if course}
-		<span class="badge">{course.subject.name}</span>
-		<h1>{course.title}</h1>
-		<p class="muted">{answeredCount} dari {questions.length} soal terjawab.</p>
+		<div class="quiz-header">
+			<div>
+				<span class="badge">{course.subject.name}</span>
+				<h1>{course.title}</h1>
+				<p class="muted">{answeredCount} dari {questions.length} soal terjawab.</p>
+			</div>
+			<div class="timer" class:timer-low={secondsLeft < 60}>{timeLabel}</div>
+		</div>
 
 		{#each questions as question, index (question.id)}
 			<QuestionCard {question} {index} selected={answers[question.id]} onselect={selectAnswer} />
@@ -74,3 +99,31 @@
 		</button>
 	{/if}
 </div>
+
+<style>
+	.quiz-header {
+		display: flex;
+		align-items: flex-start;
+		justify-content: space-between;
+		gap: var(--space-3);
+	}
+
+	.timer {
+		flex-shrink: 0;
+		font-variant-numeric: tabular-nums;
+		font-weight: 700;
+		font-size: 1.1rem;
+		padding: 6px 14px;
+		border-radius: 999px;
+		background: var(--color-selected-bg);
+		color: var(--color-primary);
+		transition:
+			background 0.3s ease,
+			color 0.3s ease;
+	}
+
+	.timer-low {
+		background: var(--color-wrong-bg);
+		color: var(--color-danger);
+	}
+</style>

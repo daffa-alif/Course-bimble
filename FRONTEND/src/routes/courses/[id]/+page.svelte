@@ -3,6 +3,7 @@
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api.js';
 	import { auth } from '$lib/stores/auth.svelte.js';
+	import ReviewSection from '$lib/components/ReviewSection.svelte';
 
 	let course = $state(null);
 	let error = $state('');
@@ -38,5 +39,7 @@
 				<a class="btn" href="/login">Masuk untuk Mulai</a>
 			{/if}
 		</div>
+
+		<ReviewSection courseId={course.id} />
 	{/if}
 </div>

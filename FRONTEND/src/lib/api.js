@@ -2,6 +2,10 @@ import { auth } from './stores/auth.svelte.js';
 
 const BASE_URL = import.meta.env.VITE_API_BASE_URL;
 
+export function fileUrl(relativeUrl) {
+	return `${BASE_URL}${relativeUrl}`;
+}
+
 class ApiError extends Error {
 	constructor(message, status) {
 		super(message);
@@ -73,6 +77,18 @@ export const api = {
 		return request('/api/auth/me', { auth: true });
 	},
 
+	async upgradePlus(checkout) {
+		return request('/api/account/upgrade-plus', {
+			method: 'POST',
+			auth: true,
+			body: checkout
+		});
+	},
+
+	async downgradePlus() {
+		return request('/api/account/downgrade-plus', { method: 'POST', auth: true });
+	},
+
 	async getLevels() {
 		return request('/api/levels');
 	},
@@ -110,8 +126,89 @@ export const api = {
 		return request('/api/attempts', { auth: true });
 	},
 
+	async getMyStats() {
+		return request('/api/attempts/stats', { auth: true });
+	},
+
 	async getAttempt(attemptId) {
 		return request(`/api/attempts/${attemptId}`, { auth: true });
+	},
+
+	// Session-based quiz flow: answers live in Redis while the quiz is in
+	// progress (so a page refresh doesn't lose them), then get graded and
+	// persisted to MySQL on submit.
+	async startQuizSession(courseId) {
+		return request('/api/quiz/sessions', {
+			method: 'POST',
+			auth: true,
+			body: { course_id: courseId }
+		});
+	},
+
+	async getQuizSession(sessionId) {
+		return request(`/api/quiz/sessions/${sessionId}`, { auth: true });
+	},
+
+	async saveQuizAnswer(sessionId, questionId, selectedOption) {
+		return request(`/api/quiz/sessions/${sessionId}/answer`, {
+			method: 'PUT',
+			auth: true,
+			body: { question_id: questionId, selected_option: selectedOption }
+		});
+	},
+
+	async submitQuizSession(sessionId) {
+		return request(`/api/quiz/sessions/${sessionId}/submit`, {
+			method: 'POST',
+			auth: true
+		});
+	},
+
+	async getMathGrades() {
+		return request('/api/math/grades');
+	},
+
+	async getMathTopics(gradeCode) {
+		return request(`/api/math/grades/${gradeCode}/topics`);
+	},
+
+	async getMathTopic(topicId) {
+		return request(`/api/math/topics/${topicId}`);
+	},
+
+	async getCmsContent() {
+		return request('/api/cms/content');
+	},
+
+	async getBooks({ gradeId } = {}) {
+		const query = gradeId ? `?grade_id=${gradeId}` : '';
+		// Public endpoint, but pass the token when we have one so is_installed
+		// reflects the current user instead of always reading as false.
+		return request(`/api/books${query}`, { auth: true });
+	},
+
+	async getInstalledBooks() {
+		return request('/api/books/installed', { auth: true });
+	},
+
+	async installBook(bookId) {
+		return request(`/api/books/${bookId}/install`, { method: 'POST', auth: true });
+	},
+
+	async uninstallBook(bookId) {
+		return request(`/api/books/${bookId}/install`, { method: 'DELETE', auth: true });
+	},
+
+	async getReviews(courseId) {
+		return request(`/api/courses/${courseId}/reviews`);
+	},
+
+	async createReview(courseId, rating, comment) {
+		return request(`/api/courses/${courseId}/reviews`, {
+			method: 'POST',
+			auth: true,
+			body: { rating, comment }
+		});
 	}
 };
 
