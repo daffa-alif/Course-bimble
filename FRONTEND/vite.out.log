@@ -1,0 +1,10 @@
+
+> frontend@0.0.1 dev
+> vite dev
+
+7:39:34 AM [vite] (client) Forced re-optimization of dependencies
+
+  VITE v8.1.5  ready in 3211 ms
+
+  ➜  Local:   http://localhost:5173/
+  ➜  Network: use --host to expose
