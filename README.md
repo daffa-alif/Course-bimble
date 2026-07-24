@@ -14,7 +14,12 @@ Redis.
 - **Frontend**: SvelteKit (Svelte 5, plain JavaScript) — TailwindCSS for the
   Math/AIDA/library/video pages, hand-rolled CSS for the original course and
   progress-dashboard pages
-- **Auth**: email + password login, JWT bearer tokens, admin flag on `users`
+- **Auth**: email + password login, Google OAuth login, JWT bearer tokens,
+  admin flag on `users`. Books, CMS videos, and AI Tutor all require a
+  logged-in session — enforced both in the backend (`get_current_user`
+  dependency, not just optional) and in the frontend (route guards that
+  redirect to `/login`). Anonymous visitors only see the marketing landing
+  pages (`/`, `/math`) and the auth pages.
 - **Database**: MySQL, run locally through [Laragon](https://laragon.org/).
   The `course` database and all its tables are created automatically by the
   backend (SQLAlchemy `CREATE DATABASE IF NOT EXISTS` + `Base.metadata.create_all`)
@@ -58,6 +63,27 @@ The API is now running at http://127.0.0.1:8000 (docs at `/docs`).
 > size. It's expected to already be present on disk locally; if it's ever
 > missing, the book catalog still loads but "Baca PDF" links 404 until the
 > files are restored to `BACKEND/subjects/Math/...`.
+
+### Google OAuth (optional)
+
+"Masuk/Daftar dengan Google" is fully wired up but **inert until you supply
+real credentials** — without them `GET /api/auth/google/login` responds
+`503` and the button effectively does nothing.
+
+1. In [Google Cloud Console](https://console.cloud.google.com/) → APIs &
+   Services → Credentials → **Create Credentials → OAuth client ID** → type
+   **Web application**.
+2. Authorized redirect URI: `http://127.0.0.1:8000/api/auth/google/callback`
+   (must match `GOOGLE_REDIRECT_URI` in `.env` exactly).
+3. Copy the Client ID and Client Secret into `BACKEND/.env`:
+   ```
+   GOOGLE_CLIENT_ID=...
+   GOOGLE_CLIENT_SECRET=...
+   ```
+4. Restart the backend. First-time Google sign-in creates a local `User` row
+   linked by `google_id` (or links to an existing account with the same
+   email); the login itself still issues our own JWT, so nothing else about
+   the auth model changes.
 
 ## Frontend setup
 
@@ -119,7 +145,8 @@ BACKEND/
     deps.py             auth deps (get_current_user, get_current_admin, get_current_user_optional)
     models/               SQLAlchemy ORM models (course content, math, books, CMS, reviews)
     schemas/               Pydantic request/response models
-    routers/                 auth, levels, subjects, courses, attempts (+ /stats),
+    routers/                 auth, google_auth (OAuth login/callback), account (Plus upgrade),
+                             levels, subjects, courses, attempts (+ /stats),
                              quiz_sessions (Redis), math, books, cms, reviews
   static/videos/    Video file storage (empty placeholder folder)
   subjects/         Root for installable reference books (Math/... — gitignored, ~650MB)
@@ -128,28 +155,32 @@ BACKEND/
 FRONTEND/
   src/
     routes/
-      /                          dashboard: level -> subject -> course browse
-      /login, /register           auth
+      /                          HomeLanding (AIDA) for anonymous visitors, Dashboard (level ->
+                                  subject -> course browse) for authenticated users -- same route, if/else
+      /login, /register           auth (email/password + "Masuk/Daftar dengan Google")
+      /login/google-callback      consumes the JWT the backend hands off after a Google OAuth round trip
       /courses/[id]               course detail + reviews
       /quiz/[courseId]            quiz-taking (Redis session-backed, with timer)
       /results/[attemptId]        graded result + explanations
       /history                    progress-statistics dashboard (charts, streak, per-subject breakdown)
-      /math                       AIDA sales landing page (Tailwind)
-      /math/belajar                grade -> topic -> worked-problem browsing, with a real book excerpt per topic
-      /math/buku                   reference book library (browse, filter by grade, install/uninstall)
-      /videos                     CMS video listing (placeholders until files are uploaded)
+      /math                       AIDA sales landing page (Tailwind) -- public
+      /math/belajar                grade -> topic -> worked-problem browsing, with a real book excerpt per topic -- public
+      /math/buku                   reference book library (browse, filter by grade, install/uninstall) -- requires login
+      /videos                     CMS video listing (placeholders until files are uploaded) -- requires login
       /plus                       Course Plus pricing page + dummy checkout (no real payment gateway)
-      /ai-tutor                   Learn with AI demo -- Plus-gated, animated step-by-step walkthrough
+      /ai-tutor                   Learn with AI demo -- requires login + Plus
     lib/
       api.js                      Fetch wrapper for the backend API
       stores/auth.svelte.js       JWT/user state, persisted to localStorage, initialized at layout-script
                                    top level (not onMount) so protected pages never race it on a hard reload
       actions/reveal.js           Lightweight scroll-reveal (IntersectionObserver + CSS, no deps)
       actions/countUp.js          Lightweight count-up-on-scroll for stat tiles (no deps)
-      components/                 NavBar, LevelCard, SubjectPill, CourseCard, QuestionCard,
-                                   ReviewSection, StatTile, ScoreTrendChart, SubjectBarChart,
-                                   AiChatWalkthrough (chat-bubble UI, CSS-only typing/entrance
-                                   animation, hover-to-expand steps via a grid-template-rows transition)
+      components/                 NavBar (brand is a home icon when authenticated, "Course" text
+                                   otherwise), HomeLanding, Dashboard, LevelCard, SubjectPill,
+                                   CourseCard, QuestionCard, ReviewSection, StatTile,
+                                   ScoreTrendChart, SubjectBarChart, AiChatWalkthrough (chat-bubble UI,
+                                   CSS-only typing/entrance animation, hover-to-expand steps via a
+                                   grid-template-rows transition)
 ```
 
 ## Course Plus & Learn with AI (prototype, no real integrations)

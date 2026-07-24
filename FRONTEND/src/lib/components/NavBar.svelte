@@ -10,7 +10,28 @@
 
 <nav class="navbar">
 	<div class="navbar-inner container">
-		<a class="brand" href="/">Course</a>
+		{#if auth.isAuthenticated}
+			<a class="brand brand-icon" href="/" aria-label="Beranda">
+				<svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+					<path
+						d="M3 11.5 12 4l9 7.5"
+						stroke="currentColor"
+						stroke-width="2"
+						stroke-linecap="round"
+						stroke-linejoin="round"
+					/>
+					<path
+						d="M5.5 10v9a1 1 0 0 0 1 1H9a1 1 0 0 0 1-1v-4a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v4a1 1 0 0 0 1 1h2.5a1 1 0 0 0 1-1v-9"
+						stroke="currentColor"
+						stroke-width="2"
+						stroke-linecap="round"
+						stroke-linejoin="round"
+					/>
+				</svg>
+			</a>
+		{:else}
+			<a class="brand" href="/">Course</a>
+		{/if}
 		<div class="links">
 			<a href="/math">Belajar Matematika</a>
 			<a href="/math/buku">Perpustakaan</a>
@@ -55,6 +76,23 @@
 		color: var(--color-text);
 		text-decoration: none;
 		flex-shrink: 0;
+	}
+
+	.brand-icon {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 38px;
+		height: 38px;
+		border-radius: 10px;
+		background: var(--color-selected-bg);
+		color: var(--color-primary);
+		transition: background 0.15s ease;
+	}
+
+	.brand-icon:hover {
+		background: var(--color-primary);
+		color: white;
 	}
 
 	.links {

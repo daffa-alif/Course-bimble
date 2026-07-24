@@ -1,6 +1,8 @@
 <script>
 	import { onMount } from 'svelte';
+	import { goto } from '$app/navigation';
 	import { api } from '$lib/api.js';
+	import { auth } from '$lib/stores/auth.svelte.js';
 	import { reveal } from '$lib/actions/reveal.js';
 
 	let items = $state([]);
@@ -8,6 +10,11 @@
 	let error = $state('');
 
 	onMount(async () => {
+		if (!auth.isAuthenticated) {
+			goto('/login');
+			return;
+		}
+
 		try {
 			items = await api.getCmsContent();
 		} catch (err) {

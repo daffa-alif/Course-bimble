@@ -15,6 +15,7 @@ from app.routers import (
     books,
     cms,
     courses,
+    google_auth,
     levels,
     math,
     quiz_sessions,
@@ -49,6 +50,7 @@ app.mount("/videos", StaticFiles(directory=str(VIDEOS_DIR), check_dir=False), na
 app.mount("/subjects", StaticFiles(directory=str(SUBJECTS_DIR), check_dir=False), name="subjects")
 
 app.include_router(auth.router)
+app.include_router(google_auth.router)
 app.include_router(account.router)
 app.include_router(levels.router)
 app.include_router(subjects.router)

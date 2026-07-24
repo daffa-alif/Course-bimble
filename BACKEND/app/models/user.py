@@ -15,4 +15,6 @@ class User(Base):
     full_name: Mapped[str] = mapped_column(String(255), nullable=False)
     is_admin: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     is_plus: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    google_id: Mapped[str | None] = mapped_column(String(255), unique=True, nullable=True)
+    """Set when the account was created/linked via Google OAuth; NULL for password-only accounts."""
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())

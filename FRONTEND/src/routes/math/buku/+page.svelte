@@ -1,5 +1,6 @@
 <script>
 	import { onMount } from 'svelte';
+	import { goto } from '$app/navigation';
 	import { api, fileUrl } from '$lib/api.js';
 	import { auth } from '$lib/stores/auth.svelte.js';
 	import { reveal } from '$lib/actions/reveal.js';
@@ -13,6 +14,11 @@
 	let pendingBookId = $state(null);
 
 	onMount(async () => {
+		if (!auth.isAuthenticated) {
+			goto('/login');
+			return;
+		}
+
 		try {
 			grades = await api.getMathGrades();
 			await loadBooks();

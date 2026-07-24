@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.deps import get_current_user, get_current_user_optional
+from app.deps import get_current_user
 from app.models.book import Book
 from app.models.book_install import BookInstall
 from app.models.user import User
@@ -46,7 +46,7 @@ def list_books(
     grade_id: int | None = None,
     subject_code: str | None = None,
     db: Session = Depends(get_db),
-    current_user: User | None = Depends(get_current_user_optional),
+    current_user: User = Depends(get_current_user),
 ):
     query = db.query(Book)
     if grade_id is not None:
@@ -79,7 +79,7 @@ def list_installed_books(
 def get_book(
     book_id: int,
     db: Session = Depends(get_db),
-    current_user: User | None = Depends(get_current_user_optional),
+    current_user: User = Depends(get_current_user),
 ):
     book = db.get(Book, book_id)
     if not book:

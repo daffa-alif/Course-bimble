@@ -21,6 +21,11 @@ class Settings(BaseSettings):
     redis_db: int = 0
     quiz_session_ttl_seconds: int = 2700  # 45 minutes
 
+    google_client_id: str = ""
+    google_client_secret: str = ""
+    google_redirect_uri: str = "http://127.0.0.1:8000/api/auth/google/callback"
+    frontend_url: str = "http://localhost:5173"
+
     @property
     def database_url(self) -> str:
         return (

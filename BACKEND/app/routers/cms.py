@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.deps import get_current_admin
+from app.deps import get_current_admin, get_current_user
 from app.models.content_item import ContentItem
 from app.models.user import User
 from app.schemas.cms import ContentItemCreateIn, ContentItemOut
@@ -11,7 +11,7 @@ router = APIRouter(prefix="/api/cms/content", tags=["cms"])
 
 
 @router.get("", response_model=list[ContentItemOut])
-def list_content(db: Session = Depends(get_db)):
+def list_content(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     return (
         db.query(ContentItem)
         .filter(ContentItem.is_published.is_(True))

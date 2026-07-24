@@ -177,13 +177,12 @@ export const api = {
 	},
 
 	async getCmsContent() {
-		return request('/api/cms/content');
+		return request('/api/cms/content', { auth: true });
 	},
 
 	async getBooks({ gradeId } = {}) {
 		const query = gradeId ? `?grade_id=${gradeId}` : '';
-		// Public endpoint, but pass the token when we have one so is_installed
-		// reflects the current user instead of always reading as false.
+		// Requires login (backend enforces it) -- always attach the token.
 		return request(`/api/books${query}`, { auth: true });
 	},
 
